@@ -1,0 +1,32 @@
+name: Verify
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  pipeline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m unittest -v
+      - run: docker compose up -d --build --wait
+      - name: Verify delivery and replay
+        run: |
+          docker compose run --rm web publish
+          docker compose run --rm web publish
+          for i in {1..60}; do
+            if docker compose logs worker | grep -q 'attempts:0:35 duplicate'; then break; fi
+            sleep 2
+          done
+          docker compose logs worker | grep 'attempts:0:35 duplicate'
+          curl -fsS localhost:8080/api/status | jq -e '.accepted == 18 and (.signals | length) == 3'
+          docker compose run --rm web snapshot
+          docker compose run --rm web snapshot
+          docker compose exec -T mongo mongosh --quiet learnstream --eval 'quit(db.signals.countDocuments({}) === 3 ? 0 : 1)'
+      - if: failure()
+        run: docker compose logs --tail=60
+      - if: always()
+        run: docker compose down
