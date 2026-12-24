@@ -5,10 +5,7 @@ from pipeline import connect, ingest, score
 
 class PipelineTests(unittest.TestCase):
     def setUp(self):
-        self.db = connect(os.getenv("TEST_DATABASE_URL", ":memory:"))
-        self.db.execute("DELETE FROM attempts")
-        self.db.execute("DELETE FROM rejects")
-        self.db.commit()
+        self.db = connect()
         self.addCleanup(self.db.close)
         self.rows = [(str(i), "A", "SQL", i, int(i > 2)) for i in range(1, 7)]
 
