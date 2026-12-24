@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LearnStream · Activity</title>
+<style>
+body{background:#f5f6f2;color:#182f30;font:16px system-ui;margin:6vh auto;padding:0 5%;max-width:960px}
+header,.stats{display:flex;justify-content:space-between;align-items:center;gap:12px}
+header{border-bottom:1px solid #cbd5ce;padding-bottom:20px}h1{font:normal clamp(32px,5vw,56px) Georgia;margin-bottom:12px}
+article{flex:1;background:white;padding:4%;border-radius:14px}article:first-child{background:#124e48;color:white}
+strong{display:block;font-size:clamp(24px,4vw,42px)}section{overflow:auto}table{width:100%;border-collapse:collapse;text-align:left}
+td,th{padding:16px 10px;border-bottom:1px solid #dbe0da}th,small{font-size:13px}meter{accent-color:#107666;margin-right:12px}
+input{font:inherit;border:1px solid #b2c7ba;padding:10px;border-radius:8px;margin:26px 0 8px}
+.review{color:#a23c12;font-weight:bold}
+</style>
+<header><b>∿ LearnStream</b><small id="state" role="status">Connecting…</small></header>
+<h1>Learner activity</h1><p>Accuracy uses the last five attempts per topic, ordered by event time.</p>
+<div class="stats"><article>Accepted<strong>–</strong></article><article>Rejected<strong>–</strong></article><article>Review pairs<strong>–</strong></article></div>
+<input type="search" placeholder="Filter learner or topic" aria-label="Filter learner or topic">
+<section><table><thead><tr><th>Learner</th><th>Topic</th><th>Attempts</th><th>Accuracy</th><th>Next step</th></tr></thead><tbody></tbody></table></section>
+<p id="summary"></p>
+<script>
+const filter=document.querySelector('input'), body=document.querySelector('tbody')
+let rows=[]
+function render(){
+  const matches=rows.filter(x=>(x.learner+' '+x.topic).toLowerCase().includes(filter.value.toLowerCase()))
+  body.replaceChildren()
+  for(const x of matches.slice(0,100)){
+    const row=body.insertRow()
+    for(const value of [x.learner,x.topic,x.attempts]) row.insertCell().textContent=value
+    const cell=row.insertCell(), bar=document.createElement('meter')
+    bar.value=x.accuracy
+    cell.append(bar,Math.round(x.accuracy*100)+'%')
+    const action=row.insertCell()
+    action.className=action.textContent=x.action
+  }
+  document.querySelector('#summary').textContent=rows.length?
+    'Showing '+body.rows.length+' of '+matches.length+' matching pairs.':'No attempts yet. Run the demo to begin.'
+}
+filter.oninput=render
+async function update(){
+  const state=document.querySelector('#state')
+  try{
+    const res=await fetch('/api/status')
+    if(!res.ok) throw Error()
+    const data=await res.json()
+    rows=data.signals
+    const values=[data.accepted,data.rejected,rows.filter(x=>x.action==='review').length]
+    document.querySelectorAll('strong').forEach((el,i)=>el.textContent=values[i].toLocaleString())
+    render()
+    state.textContent='Updated '+new Date().toLocaleTimeString()
+  }catch{state.textContent='Offline · data may be stale'}
+  setTimeout(update,5000)
+}
+update()
+</script></html>
