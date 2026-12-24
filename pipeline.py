@@ -14,6 +14,15 @@ def connect(path=":memory:"):
         db = psycopg.connect(path, autocommit=True)
     else:
         db = sqlite3.connect(path, timeout=15)
+    with transaction(db):
+        if pg:
+            # Serialize first-run DDL across the web and worker containers.
+            db.execute("SELECT pg_advisory_xact_lock(31415926)")
+        initialize(db, pg)
+    return db
+
+
+def initialize(db, pg):
     suffix = "" if pg else " STRICT"
     db.execute("""
         CREATE TABLE IF NOT EXISTS attempts(
@@ -25,7 +34,7 @@ def connect(path=":memory:"):
                   ON attempts(learner, topic, event_time DESC, id DESC)""")
     db.execute("""CREATE TABLE IF NOT EXISTS rejects(
                   source TEXT PRIMARY KEY, reason TEXT NOT NULL, payload TEXT NOT NULL)""")
-    return db
+
 
 
 def database():
