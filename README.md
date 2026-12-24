@@ -100,3 +100,11 @@ Wait for the worker to consume the first batch before inspecting results. The se
 This is a local portfolio project with synthetic data. The broker is single-node, the dashboard has no authentication, and the demo database credentials are for isolated development. Rejects can contain sensitive payloads. Use synthetic inputs only.
 
 The consumer processes one record per poll to make the commit boundary easy to inspect. For larger workloads, benchmark partition-aware batches, materialize per-topic aggregates, and paginate the status endpoint. Measure throughput with durable storage and report consumer lag separately from API latency.
+
+## Debugging a cold-start failure
+
+The [first integration run](https://github.com/anber-imran/LearnStream/actions/runs/51677314986) failed before any quiz events arrived. PostgreSQL reported a duplicate key in pg_type_typname_nsp_index while the web container was initializing. The [next run](https://github.com/anber-imran/LearnStream/actions/runs/51677389903) passed with the same initialization code.
+
+Both containers could execute CREATE TABLE IF NOT EXISTS against a fresh database concurrently. The catalog error pointed to relation creation, so changing the attempt deduplication logic would have addressed the wrong layer.
+
+[The fix](https://github.com/anber-imran/LearnStream/commit/8a64ad11846998a9c00a802a26213647b0e69c40) takes a transaction-scoped PostgreSQL advisory lock before creating the schema. All participating clients use the same lock key. Commit or rollback releases it. This is simple for the demo but adds work to every connection. A larger deployment should run migrations once before either service starts.
